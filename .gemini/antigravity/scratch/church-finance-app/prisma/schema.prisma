@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Account {
+  id           Int           @id @default(autoincrement())
+  name         String        @unique
+  type         String        @default("general")
+  transactions Transaction[]
+  budgets      Budget[]
+  createdAt    DateTime      @default(now())
+}
+
+model Category {
+  id            Int           @id @default(autoincrement())
+  name          String
+  type          String        // "income" or "expense"
+  sortOrder     Int           @default(0)
+  subCategories SubCategory[]
+  createdAt     DateTime      @default(now())
+
+  @@unique([name, type])
+}
+
+model SubCategory {
+  id           Int           @id @default(autoincrement())
+  name         String
+  categoryId   Int
+  sortOrder    Int           @default(0)
+  category     Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  budgets      Budget[]
+  createdAt    DateTime      @default(now())
+
+  @@unique([name, categoryId])
+}
+
+model Member {
+  id               Int           @id @default(autoincrement())
+  name             String
+  memberType       String        @default("korean")  // "korean" or "international"
+  residentNumber   String        @default("")   // 주민등록번호
+  phone            String        @default("")
+  address          String        @default("")
+  postalCode       String        @default("")
+  memo             String        @default("")
+  birthDate        String        @default("")   // 생년월일
+  department       String        @default("")   // 학과
+  grade            String        @default("")   // 학년
+  maritalStatus    String        @default("")   // 결혼여부
+  faithLevel       String        @default("")   // 신급 (세례자 등)
+  faithYears       String        @default("")   // 신앙년수
+  email            String        @default("")   // 이메일
+  emergencyContact String        @default("")   // 비상연락(관계)
+  homeAddress      String        @default("")   // 본가주소
+  previousChurch   String        @default("")   // 다니던 교회
+  position         String        @default("")   // 직분
+  leader           String        @default("")   // 인도자
+  cell             String        @default("")   // 셀
+  servicePreference String       @default("")   // 희망봉사
+  familyGroupId    Int?          // 가족 그룹 대표자 ID (null이면 개별)
+  transactions     Transaction[]
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+}
+
+model Transaction {
+  id            Int          @id @default(autoincrement())
+  date          DateTime
+  amount        Int          // stored in KRW (integer)
+  description   String       @default("")    // 내용
+  memo          String       @default("")    // 적요/메모
+  donorName     String       @default("")    // 헌금자 이름
+  needsReceipt  Boolean      @default(false) // 기부금영수증 발급 여부
+  accountId     Int
+  subCategoryId Int
+  memberId      Int?         // 교인명부 연결 (optional)
+  account       Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  subCategory   SubCategory  @relation(fields: [subCategoryId], references: [id], onDelete: Cascade)
+  member        Member?      @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model Note {
+  id        Int      @id @default(autoincrement())
+  year      Int
+  month     Int      // 회계월 (1-12)
+  type      String   // "church" or "chaplaincy"
+  content   String   @default("")  // 비고 내용
+  income    Int      @default(0)   // 추가 수입
+  expense   Int      @default(0)   // 추가 지출
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([year, month, type])
+}
+
+model Budget {
+  id            Int         @id @default(autoincrement())
+  year          Int
+  subCategoryId Int
+  accountId     Int
+  amount        Int         @default(0)
+  subCategory   SubCategory @relation(fields: [subCategoryId], references: [id], onDelete: Cascade)
+  account       Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([year, subCategoryId, accountId])
+}
+
+model ChurchInfo {
+  id              Int      @id @default(autoincrement())
+  name            String   @default("")  // 교회명
+  representative  String   @default("")  // 대표자(담임목사)
+  address         String   @default("")  // 주소
+  phone           String   @default("")  // 전화번호
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model PurposeFund {
+  id           Int                  @id @default(autoincrement())
+  name         String               @unique        // 목적명 (캠퍼스선교, 장학금 등)
+  memo         String               @default("")   // 메모
+  isReserve    Boolean              @default(false) // true = 예비금(미지정 목적헌금)
+  sortOrder    Int                  @default(0)
+  transactions PurposeTransaction[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+}
+
+model PurposeTransaction {
+  id            Int         @id @default(autoincrement())
+  date          DateTime
+  type          String                    // "income" or "expense"
+  purposeFundId Int
+  purposeFund   PurposeFund @relation(fields: [purposeFundId], references: [id], onDelete: Cascade)
+  donor         String      @default("") // 헌금자/사용처
+  detail        String      @default("") // 세부내용
+  amount        Int                      // 금액 (원)
+  confirmMemo   String      @default("") // 확인메모
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
